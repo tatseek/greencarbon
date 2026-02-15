@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
 import api from '../utils/api'; // NEW: Import API service
+import { signInWithPopup } from "firebase/auth";
+import { auth, googleProvider } from "../firebase";
+
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -83,168 +86,147 @@ const Login = () => {
   };
 
   // Keep your Google login functionality as is (or can be removed if not needed)
-  const handleGoogleLogin = async () => {
-    setIsLoading(true);
-    try {
-      const clientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
-      if (!clientId || clientId === 'your-google-client-id') {
-        await handleGoogleDemo();
-        return;
-      }
+const handleGoogleLogin = async () => {
+  setIsLoading(true);
 
-      if (!window.google) {
-        const script = document.createElement('script');
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-        
-        await new Promise((resolve) => {
-          script.onload = resolve;
-        });
-      }
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
 
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: handleGoogleCallback
-        });
+    const user = result.user;
 
-        window.google.accounts.id.prompt();
-      } else {
-        throw new Error('Google API failed to load');
-      }
-    } catch (error) {
-      setErrors({ general: 'Google login failed. Please try again.' });
-      setIsLoading(false);
-    }
-  };
-
-  const handleGoogleDemo = async () => {
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const googleUser = {
-      id: 'demo-google-' + Date.now(),
-      name: 'Demo Google User',
-      email: 'demo@gmail.com',
-      phone: '+1234567890',
-      loginTime: new Date().toISOString(),
-      provider: 'google',
-      picture: 'https://via.placeholder.com/150'
+    const userData = {
+      id: user.uid,
+      name: user.displayName,
+      email: user.email,
+      phone: user.phoneNumber,
+      picture: user.photoURL,
+      provider: "google"
     };
 
-    login(googleUser);
-    navigate('/');
-    setIsLoading(false);
-  };
+    login(userData);
 
-  const handleGoogleCallback = async (response) => {
-    try {
-      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+    navigate("/");
+
+  } catch (error) {
+    console.error(error);
+    setErrors({ general: error.message });
+  }
+
+  setIsLoading(false);
+};
+
+
+  // const handleGoogleDemo = async () => {
+  //   await new Promise(resolve => setTimeout(resolve, 1500));
+    
+  //   const googleUser = {
+  //     id: 'demo-google-' + Date.now(),
+  //     name: 'Demo Google User',
+  //     email: 'demo@gmail.com',
+  //     phone: '+1234567890',
+  //     loginTime: new Date().toISOString(),
+  //     provider: 'google',
+  //     picture: 'https://via.placeholder.com/150'
+  //   };
+
+  //   login(googleUser);
+  //   navigate('/');
+  //   setIsLoading(false);
+  // };
+
+  // const handleGoogleCallback = async (response) => {
+  //   try {
+  //     const payload = JSON.parse(atob(response.credential.split('.')[1]));
       
-      const googleUser = {
-        id: payload.sub,
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone_number || '+1234567890',
-        loginTime: new Date().toISOString(),
-        provider: 'google',
-        picture: payload.picture
-      };
+  //     const googleUser = {
+  //       id: payload.sub,
+  //       name: payload.name,
+  //       email: payload.email,
+  //       phone: payload.phone_number || '+1234567890',
+  //       loginTime: new Date().toISOString(),
+  //       provider: 'google',
+  //       picture: payload.picture
+  //     };
 
-      login(googleUser);
-      navigate('/');
-    } catch (error) {
-      setErrors({ general: 'Google authentication failed. Please try again.' });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  //     login(googleUser);
+  //     navigate('/');
+  //   } catch (error) {
+  //     setErrors({ general: 'Google authentication failed. Please try again.' });
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
 
-  const handleFacebookLogin = async () => {
-    setIsLoading(true);
-    try {
-      const appId = process.env.REACT_APP_FACEBOOK_APP_ID;
-      if (!appId || appId === 'your-facebook-app-id') {
-        await handleFacebookDemo();
-        return;
-      }
+// const handleFacebookLogin = async () => {
+//   setIsLoading(true);
 
-      if (!window.FB) {
-        const script = document.createElement('script');
-        script.src = 'https://connect.facebook.net/en_US/sdk.js';
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-        
-        await new Promise((resolve) => {
-          script.onload = () => {
-            window.FB.init({
-              appId: appId,
-              cookie: true,
-              xfbml: true,
-              version: 'v18.0'
-            });
-            resolve();
-          };
-        });
-      }
+//   try {
+//     const result = await signInWithPopup(auth, facebookProvider);
 
-      window.FB.login((response) => {
-        if (response.authResponse) {
-          handleFacebookCallback(response);
-        } else {
-          setErrors({ general: 'Facebook login was cancelled or failed.' });
-          setIsLoading(false);
-        }
-      }, { scope: 'email,public_profile' });
+//     const user = result.user;
 
-    } catch (error) {
-      setErrors({ general: 'Facebook login failed. Please try again.' });
-      setIsLoading(false);
-    }
-  };
+//     const userData = {
+//       id: user.uid,
+//       name: user.displayName,
+//       email: user.email,
+//       phone: user.phoneNumber,
+//       picture: user.photoURL,
+//       provider: "facebook"
+//     };
 
-  const handleFacebookDemo = async () => {
-    await new Promise(resolve => setTimeout(resolve, 1500));
+//     login(userData);
+
+//     navigate("/");
+
+//   } catch (error) {
+//     console.error(error);
+//     setErrors({ general: error.message });
+//   }
+
+//   setIsLoading(false);
+// };
+
+
+  // const handleFacebookDemo = async () => {
+  //   await new Promise(resolve => setTimeout(resolve, 1500));
     
-    const facebookUser = {
-      id: 'demo-facebook-' + Date.now(),
-      name: 'Demo Facebook User',
-      email: 'demo@facebook.com',
-      phone: '+1234567890',
-      loginTime: new Date().toISOString(),
-      provider: 'facebook',
-      picture: 'https://via.placeholder.com/150'
-    };
+  //   const facebookUser = {
+  //     id: 'demo-facebook-' + Date.now(),
+  //     name: 'Demo Facebook User',
+  //     email: 'demo@facebook.com',
+  //     phone: '+1234567890',
+  //     loginTime: new Date().toISOString(),
+  //     provider: 'facebook',
+  //     picture: 'https://via.placeholder.com/150'
+  //   };
 
-    login(facebookUser);
-    navigate('/');
-    setIsLoading(false);
-  };
+  //   login(facebookUser);
+  //   navigate('/');
+  //   setIsLoading(false);
+  // };
 
-  const handleFacebookCallback = async (response) => {
-    try {
-      window.FB.api('/me', { fields: 'id,name,email,picture' }, (userInfo) => {
-        const facebookUser = {
-          id: userInfo.id,
-          name: userInfo.name,
-          email: userInfo.email,
-          phone: '+1234567890',
-          loginTime: new Date().toISOString(),
-          provider: 'facebook',
-          picture: userInfo.picture?.data?.url
-        };
+  // const handleFacebookCallback = async (response) => {
+  //   try {
+  //     window.FB.api('/me', { fields: 'id,name,email,picture' }, (userInfo) => {
+  //       const facebookUser = {
+  //         id: userInfo.id,
+  //         name: userInfo.name,
+  //         email: userInfo.email,
+  //         phone: '+1234567890',
+  //         loginTime: new Date().toISOString(),
+  //         provider: 'facebook',
+  //         picture: userInfo.picture?.data?.url
+  //       };
 
-        login(facebookUser);
-        navigate('/');
-      });
-    } catch (error) {
-      setErrors({ general: 'Facebook authentication failed. Please try again.' });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  //       login(facebookUser);
+  //       navigate('/');
+  //     });
+  //   } catch (error) {
+  //     setErrors({ general: 'Facebook authentication failed. Please try again.' });
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
 
   // ALL YOUR ORIGINAL JSX/STYLING BELOW - UNCHANGED
   return (
@@ -393,7 +375,7 @@ const Login = () => {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="mt-6 grid grid-cols-1 gap-3">
               <button
                 type="button"
                 onClick={handleGoogleLogin}
@@ -409,7 +391,7 @@ const Login = () => {
                 <span className="ml-2">Google</span>
               </button>
 
-              <button
+              {/* <button
                 type="button"
                 onClick={handleFacebookLogin}
                 disabled={isLoading}
@@ -419,7 +401,7 @@ const Login = () => {
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
                 </svg>
                 <span className="ml-2">Facebook</span>
-              </button>
+              </button> */}
             </div>
           </div>
 
